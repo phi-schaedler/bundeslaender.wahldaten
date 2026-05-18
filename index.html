@@ -1,0 +1,1559 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <title>Wahlwerte nach Bundesland</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="origin">
+
+  <link rel="stylesheet" href="style.css">
+  <link
+    id="leafletCss"
+    rel="stylesheet"
+    href="leaflet/leaflet.css"
+    onerror="this.onerror=null; this.href='leaflet/dist/leaflet.css';"
+  >
+
+  <style>
+    html,
+    body {
+      min-height: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    #map {
+      flex: 1 1 auto;
+      min-height: 320px;
+      width: 100%;
+    }
+
+    #map.map-blocked {
+      position: relative;
+      display: grid;
+      place-items: center;
+      background:
+        linear-gradient(135deg, rgba(255,255,255,0.72), rgba(255,255,255,0.32)),
+        #dfe7e9;
+      color: #263238;
+    }
+
+    #map.map-blocked::before {
+      content: "Karte erst nach Zustimmung laden";
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(0, 0, 0, 0.16);
+      border-radius: 6px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.16);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .site-footer {
+      flex: 0 0 auto;
+      padding: 10px 16px;
+      text-align: center;
+      color: #333;
+      background: rgba(255, 255, 255, 0.96);
+      border-top: 1px solid rgba(0, 0, 0, 0.12);
+      font-size: 14px;
+      line-height: 1.4;
+    }
+
+    .site-footer a {
+      color: inherit;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .site-footer a:hover,
+    .site-footer a:focus {
+      color: #000;
+    }
+
+    .info {
+      padding: 8px 10px;
+      background: white;
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow: 0 0 15px rgba(0,0,0,0.2);
+      border-radius: 6px;
+      line-height: 1.4;
+      font-size: 14px;
+    }
+
+    .info h4 {
+      margin: 0 0 6px;
+      color: #333;
+    }
+
+    .legend {
+      line-height: 18px;
+      color: #333;
+    }
+
+    .legend i {
+      width: 18px;
+      height: 18px;
+      float: left;
+      margin-right: 8px;
+      opacity: 0.9;
+    }
+
+    .legend .below-threshold-swatch {
+      background-color: #eeeeee;
+      background-image: repeating-linear-gradient(
+        135deg,
+        transparent 0,
+        transparent 7px,
+        rgba(120, 120, 120, 0.42) 7px,
+        rgba(120, 120, 120, 0.42) 8px,
+        transparent 8px,
+        transparent 15px
+      );
+      border: 1px solid #cfcfcf;
+      box-sizing: border-box;
+    }
+
+    .loading {
+      position: absolute;
+      z-index: 1000;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: white;
+      padding: 8px 12px;
+      border-radius: 6px;
+      box-shadow: 0 0 12px rgba(0,0,0,0.25);
+      font-size: 14px;
+    }
+
+    .consent-dialog {
+      width: min(620px, calc(100% - 32px));
+      border: 0;
+      border-radius: 8px;
+      padding: 0;
+      box-shadow: 0 22px 70px rgba(0,0,0,0.35);
+      color: #222;
+    }
+
+    .consent-dialog::backdrop {
+      background: rgba(0, 0, 0, 0.48);
+    }
+
+    .consent-dialog form {
+      padding: 22px;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .consent-dialog h2 {
+      margin: 0 0 12px;
+      padding: 8px 10px;
+      background: #fff2a8;
+      border-radius: 4px;
+      font-size: 18px;
+      line-height: 1.25;
+    }
+
+    .consent-dialog p {
+      margin: 0 0 12px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .consent-dialog mark {
+      background: #fff2a8;
+      padding: 1px 3px;
+    }
+
+    .consent-dialog h2 mark {
+      background: transparent;
+      padding: 0;
+    }
+
+    .consent-dialog a {
+      color: #173f5f;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .consent-dialog button {
+      align-self: center;
+      min-width: 190px;
+      min-height: 44px;
+      margin-top: 8px;
+      padding: 12px 22px;
+      border: 0;
+      border-radius: 6px;
+      background: #22313a;
+      color: white;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .consent-dialog button:hover,
+    .consent-dialog button:focus {
+      background: #0f1f27;
+    }
+
+    .party-menu {
+      background: rgba(255, 255, 255, 0.96);
+      padding: 10px;
+      border-radius: 8px;
+      box-shadow: 0 0 15px rgba(0,0,0,0.25);
+      min-width: 230px;
+    }
+
+    .party-menu label {
+      display: block;
+      font-weight: bold;
+      margin-bottom: 6px;
+      color: #333;
+      font-size: 14px;
+    }
+
+    .party-menu select {
+      width: 100%;
+      padding: 6px;
+      border-radius: 5px;
+      border: 1px solid #bbb;
+      font-size: 14px;
+      background: white;
+    }
+
+    .party-menu label:not(:first-child) {
+      margin-top: 10px;
+    }
+
+    .party-menu small {
+      display: block;
+      margin-top: 6px;
+      color: #555;
+      line-height: 1.3;
+    }
+
+    .leaflet-control-layers-expanded {
+      padding: 10px;
+      border-radius: 8px;
+      box-shadow: 0 0 15px rgba(0,0,0,0.25);
+      font-size: 14px;
+    }
+
+    .leaflet-control-layers-base::before {
+      content: "Basiskarte";
+      display: block;
+      font-weight: bold;
+      margin-bottom: 6px;
+      color: #333;
+    }
+
+    .leaflet-control-layers label {
+      margin-bottom: 4px;
+    }
+
+    .leaflet-top.leaflet-left .party-menu {
+      clear: both;
+      margin-top: 8px;
+    }
+
+    .leaflet-bottom.leaflet-left .leaflet-control-layers {
+      margin-left: 10px;
+      margin-bottom: 16px;
+    }
+  </style>
+</head>
+
+<body>
+
+<div id="map" class="map-blocked" aria-label="Karte wartet auf Zustimmung zu externen Inhalten"></div>
+<div id="loading" class="loading">Die Karte wird erst nach Zustimmung zu externen Inhalten geladen.</div>
+
+<dialog id="mapConsentDialog" class="consent-dialog">
+  <form method="dialog">
+    <h2><mark>Externe Inhalte</mark></h2>
+    <p>
+      Auf dieser Seite wird eine interaktive Karte dargestellt. Daf&uuml;r werden
+      externe Inhalte von
+      <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>
+      und
+      <a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre</a>
+      geladen. Dabei k&ouml;nnen
+      Verbindungsdaten an die jeweiligen Anbieter &uuml;bermittelt werden.
+    </p>
+    <p>
+      Zus&auml;tzlich werden die Wahldaten von
+      <a href="https://dawum.de/" target="_blank" rel="noopener">DAWUM</a>
+      geladen und mit den lokalen
+      Bundesl&auml;nder-Geometrien in die Karte eingebunden.
+    </p>
+    <p>
+      Deine Zustimmung wird f&uuml;r 30 Tage als Cookie gespeichert.
+    </p>
+    <p><mark>Bitte auf <em>Karte laden</em> klicken, um die externen Inhalte anzuzeigen und die Karte zu aktivieren.</mark></p>
+    <button id="okmap" value="accept">Karte laden</button>
+  </form>
+</dialog>
+
+<footer class="site-footer" role="contentinfo">
+  Dies ist ein Studienprojekt &middot; <a href="index.html">Karte</a> &middot; <a href="impressum.html">Impressum</a> &middot; <a href="Quellen.html">Quellen</a>
+</footer>
+
+
+<script src="leaflet/leaflet.js"></script>
+<script>
+  if (typeof L === "undefined") {
+    document.write('<script src="leaflet/dist/leaflet.js"><\/script>');
+  }
+</script>
+<script>
+  if (typeof L === "undefined") {
+    const loading = document.getElementById("loading");
+    if (loading) {
+      loading.innerHTML =
+        "Leaflet konnte nicht geladen werden. Prüfe, ob leaflet/leaflet.js oder leaflet/dist/leaflet.js vorhanden ist.";
+    }
+    throw new Error("Leaflet konnte nicht geladen werden.");
+  }
+
+  const MAP_CONSENT_COOKIE = "wahlkarteExternalMapAccepted";
+  const MAP_CONSENT_DAYS = 30;
+  const EXTERNAL_MAP_RESOURCES = {
+    css: {
+      id: "maplibreCss",
+      href: "https://unpkg.com/maplibre-gl@^5.12.0/dist/maplibre-gl.css"
+    },
+    scripts: [
+      {
+        id: "maplibreScript",
+        src: "https://unpkg.com/maplibre-gl@^5.12.0/dist/maplibre-gl.js"
+      },
+      {
+        id: "maplibreLeafletScript",
+        src: "https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js"
+      }
+    ]
+  };
+
+  let externalMapResourcesPromise;
+  let mapStarted = false;
+
+  function setCookie(name, value, days) {
+    const expires = new Date(Date.now() + days * 86400000).toUTCString();
+    document.cookie =
+      `${encodeURIComponent(name)}=${encodeURIComponent(value)}; expires=${expires}; path=/; SameSite=Lax`;
+  }
+
+  function getCookie(name) {
+    const cookieName = `${encodeURIComponent(name)}=`;
+    const cookie = document.cookie
+      .split("; ")
+      .find(row => row.startsWith(cookieName));
+
+    return cookie ? decodeURIComponent(cookie.slice(cookieName.length)) : undefined;
+  }
+
+  function loadExternalStylesheet({ id, href }) {
+    if (document.getElementById(id)) {
+      return Promise.resolve();
+    }
+
+    return new Promise((resolve, reject) => {
+      const link = document.createElement("link");
+      link.id = id;
+      link.rel = "stylesheet";
+      link.href = href;
+      link.onload = resolve;
+      link.onerror = () => reject(new Error(`Stylesheet konnte nicht geladen werden: ${href}`));
+      document.head.appendChild(link);
+    });
+  }
+
+  function loadExternalScript({ id, src }) {
+    if (document.getElementById(id)) {
+      return Promise.resolve();
+    }
+
+    return new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.id = id;
+      script.src = src;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error(`Skript konnte nicht geladen werden: ${src}`));
+      document.body.appendChild(script);
+    });
+  }
+
+  function loadExternalMapResources() {
+    if (!externalMapResourcesPromise) {
+      externalMapResourcesPromise = (async () => {
+        await loadExternalStylesheet(EXTERNAL_MAP_RESOURCES.css);
+
+        for (const script of EXTERNAL_MAP_RESOURCES.scripts) {
+          await loadExternalScript(script);
+        }
+
+        if (typeof maplibregl === "undefined" || typeof L.maplibreGL !== "function") {
+          throw new Error("MapLibre konnte nicht geladen werden.");
+        }
+      })();
+    }
+
+    return externalMapResourcesPromise;
+  }
+
+  // ------------------------------------------------------------
+  // 1. Parteien für Umfrage- und Wahldaten
+  // ------------------------------------------------------------
+  const PARTY_CONFIGS = [
+    {
+      key: "union",
+      label: "CDU/CSU",
+      aliases: ["CDU/CSU", "CDU", "CSU", "Union"],
+      colors: ["#d9d9d9", "#bdbdbd", "#636363", "#252525"]
+    },
+    {
+      key: "spd",
+      label: "SPD",
+      aliases: ["SPD", "Sozialdemokratische Partei Deutschlands"],
+      colors: ["#fcae91", "#fb6a4a", "#cb181d", "#99000d"]
+    },
+    {
+      key: "afd",
+      label: "AfD",
+      aliases: ["AfD", "Alternative für Deutschland"],
+      colors: ["#c6dbef", "#6baed6", "#2171b5", "#08306b"]
+    },
+    {
+      key: "gruene",
+      label: "Bündnis 90/Die Grünen",
+      aliases: [
+        "Bündnis 90/Die Grünen",
+        "B90/Grüne",
+        "Grüne",
+        "GRÜNE",
+        "Bündnis 90 / Die Grünen"
+      ],
+      colors: ["#c7e9c0", "#74c476", "#31a354", "#006d2c"]
+    },
+    {
+      key: "linke",
+      label: "Die Linke",
+      aliases: ["Die Linke", "Linke", "LINKE"],
+      colors: ["#fcc5c0", "#fa9fb5", "#c51b8a", "#7a0177"]
+    },
+    {
+      key: "fdp",
+      label: "FDP",
+      aliases: ["FDP", "Freie Demokraten", "Freie Demokratische Partei"],
+      colors: ["#fee391", "#fec44f", "#ec7014", "#cc4c02"]
+    },
+    {
+      key: "bsw",
+      label: "BSW",
+      aliases: [
+        "BSW",
+        "Bündnis Sahra Wagenknecht",
+        "Bündnis Sahra Wagenknecht - Vernunft und Gerechtigkeit",
+        "Bündnis Sahra Wagenknecht – Vernunft und Gerechtigkeit"
+      ],
+      colors: ["#fbb4d8", "#f768a1", "#ae017e", "#7a0177"]
+    }
+  ];
+
+  let selectedPartyKey = "afd";
+  let selectedBasemapKey = "openfreemap-light";
+  let selectedDataMode = "survey";
+
+  const FIVE_PERCENT_THRESHOLD = 5;
+  const REGULAR_COLOR_CLASS_COUNT = 4;
+
+  const DATA_MODE_CONFIGS = [
+    {
+      key: "survey",
+      label: "Umfragewerte",
+      title: "Umfragewerte",
+      sourceText: "Aktuelle Bundesländerwerte aus der DAWUM-API"
+    },
+    {
+      key: "election",
+      label: "Letzte Wahlergebnisse",
+      title: "Wahlergebnisse der letzten Wahl",
+      sourceText: "Jeweils letzte Landtags-, Bürgerschafts- oder Abgeordnetenhauswahl"
+    }
+  ];
+
+  const MAP_AND_DATA_ATTRIBUTION =
+    '<a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> &copy; <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> | Kartendaten: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> | Wahldaten von <a href="https://dawum.de/" target="_blank" rel="noopener">dawum.de</a> (<a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">ODC-ODbL</a>)';
+
+  const BASEMAP_CONFIGS = [
+    {
+      key: "openfreemap-light",
+      label: "Hell",
+      style: "https://tiles.openfreemap.org/styles/positron"
+    },
+    {
+      key: "openfreemap-dark",
+      label: "Dunkel",
+      style: "https://tiles.openfreemap.org/styles/dark"
+    }
+  ];
+
+  function createBasemapLayer(basemap) {
+    return L.maplibreGL({
+      style: basemap.style,
+      attributionControl: false
+    });
+  }
+
+  const ELECTION_RESULTS_BY_STATE = {
+    "Baden-Württemberg": {
+      electionName: "Landtagswahl 2026",
+      electionDate: "2026-03-08",
+      results: {
+        union: { value: 29.7, partyShortcut: "CDU" },
+        spd: { value: 5.5, partyShortcut: "SPD" },
+        afd: { value: 18.8, partyShortcut: "AfD" },
+        gruene: { value: 30.2, partyShortcut: "Grüne" },
+        linke: { value: 4.4, partyShortcut: "Linke" },
+        fdp: { value: 4.4, partyShortcut: "FDP" },
+        bsw: { value: 1.4, partyShortcut: "BSW" }
+      }
+    },
+    "Bayern": {
+      electionName: "Landtagswahl 2023",
+      electionDate: "2023-10-08",
+      results: {
+        union: { value: 37.0, partyShortcut: "CSU" },
+        spd: { value: 8.4, partyShortcut: "SPD" },
+        afd: { value: 14.6, partyShortcut: "AfD" },
+        gruene: { value: 14.4, partyShortcut: "Grüne" },
+        linke: { value: 1.5, partyShortcut: "Linke" },
+        fdp: { value: 3.0, partyShortcut: "FDP" },
+        bsw: { value: 0, partyShortcut: "BSW", note: "Nicht angetreten." }
+      }
+    },
+    "Berlin": {
+      electionName: "Abgeordnetenhauswahl 2023",
+      electionDate: "2023-02-12",
+      results: {
+        union: { value: 28.2, partyShortcut: "CDU" },
+        spd: { value: 18.4, partyShortcut: "SPD" },
+        afd: { value: 9.1, partyShortcut: "AfD" },
+        gruene: { value: 18.4, partyShortcut: "Grüne" },
+        linke: { value: 12.2, partyShortcut: "Linke" },
+        fdp: { value: 4.6, partyShortcut: "FDP" },
+        bsw: { value: 0, partyShortcut: "BSW", note: "Nicht angetreten." }
+      }
+    },
+    "Brandenburg": {
+      electionName: "Landtagswahl 2024",
+      electionDate: "2024-09-22",
+      results: {
+        union: { value: 12.1, partyShortcut: "CDU" },
+        spd: { value: 30.9, partyShortcut: "SPD" },
+        afd: { value: 29.2, partyShortcut: "AfD" },
+        gruene: { value: 4.1, partyShortcut: "Grüne" },
+        linke: { value: 3.0, partyShortcut: "Linke" },
+        fdp: { value: 0.8, partyShortcut: "FDP" },
+        bsw: { value: 13.5, partyShortcut: "BSW" }
+      }
+    },
+    "Bremen": {
+      electionName: "Bürgerschaftswahl 2023",
+      electionDate: "2023-05-14",
+      results: {
+        union: { value: 26.2, partyShortcut: "CDU" },
+        spd: { value: 29.8, partyShortcut: "SPD" },
+        afd: {
+          value: 0,
+          partyShortcut: "AfD",
+          note: "Keine zugelassene Landesliste."
+        },
+        gruene: { value: 11.9, partyShortcut: "Grüne" },
+        linke: { value: 10.9, partyShortcut: "Linke" },
+        fdp: { value: 5.1, partyShortcut: "FDP" },
+        bsw: { value: 0, partyShortcut: "BSW", note: "Nicht angetreten." }
+      }
+    },
+    "Hamburg": {
+      electionName: "Bürgerschaftswahl 2025",
+      electionDate: "2025-03-02",
+      results: {
+        union: { value: 19.8, partyShortcut: "CDU" },
+        spd: { value: 33.5, partyShortcut: "SPD" },
+        afd: { value: 7.5, partyShortcut: "AfD" },
+        gruene: { value: 18.5, partyShortcut: "Grüne" },
+        linke: { value: 11.2, partyShortcut: "Linke" },
+        fdp: { value: 2.3, partyShortcut: "FDP" },
+        bsw: { value: 1.8, partyShortcut: "BSW" }
+      }
+    },
+    "Hessen": {
+      electionName: "Landtagswahl 2023",
+      electionDate: "2023-10-08",
+      results: {
+        union: { value: 34.6, partyShortcut: "CDU" },
+        spd: { value: 15.1, partyShortcut: "SPD" },
+        afd: { value: 18.4, partyShortcut: "AfD" },
+        gruene: { value: 14.8, partyShortcut: "Grüne" },
+        linke: { value: 3.1, partyShortcut: "Linke" },
+        fdp: { value: 5.0, partyShortcut: "FDP" },
+        bsw: { value: 0, partyShortcut: "BSW", note: "Nicht angetreten." }
+      }
+    },
+    "Mecklenburg-Vorpommern": {
+      electionName: "Landtagswahl 2021",
+      electionDate: "2021-09-26",
+      results: {
+        union: { value: 13.3, partyShortcut: "CDU" },
+        spd: { value: 39.6, partyShortcut: "SPD" },
+        afd: { value: 16.7, partyShortcut: "AfD" },
+        gruene: { value: 6.3, partyShortcut: "Grüne" },
+        linke: { value: 9.9, partyShortcut: "Linke" },
+        fdp: { value: 5.8, partyShortcut: "FDP" },
+        bsw: { value: 0, partyShortcut: "BSW", note: "Nicht angetreten." }
+      }
+    },
+    "Niedersachsen": {
+      electionName: "Landtagswahl 2022",
+      electionDate: "2022-10-09",
+      results: {
+        union: { value: 28.1, partyShortcut: "CDU" },
+        spd: { value: 33.4, partyShortcut: "SPD" },
+        afd: { value: 11.0, partyShortcut: "AfD" },
+        gruene: { value: 14.5, partyShortcut: "Grüne" },
+        linke: { value: 2.7, partyShortcut: "Linke" },
+        fdp: { value: 4.7, partyShortcut: "FDP" },
+        bsw: { value: 0, partyShortcut: "BSW", note: "Nicht angetreten." }
+      }
+    },
+    "Nordrhein-Westfalen": {
+      electionName: "Landtagswahl 2022",
+      electionDate: "2022-05-15",
+      results: {
+        union: { value: 35.7, partyShortcut: "CDU" },
+        spd: { value: 26.7, partyShortcut: "SPD" },
+        afd: { value: 5.4, partyShortcut: "AfD" },
+        gruene: { value: 18.2, partyShortcut: "Grüne" },
+        linke: { value: 2.1, partyShortcut: "Linke" },
+        fdp: { value: 5.9, partyShortcut: "FDP" },
+        bsw: { value: 0, partyShortcut: "BSW", note: "Nicht angetreten." }
+      }
+    },
+    "Rheinland-Pfalz": {
+      electionName: "Landtagswahl 2026",
+      electionDate: "2026-03-22",
+      results: {
+        union: { value: 31.0, partyShortcut: "CDU" },
+        spd: { value: 25.9, partyShortcut: "SPD" },
+        afd: { value: 19.5, partyShortcut: "AfD" },
+        gruene: { value: 7.9, partyShortcut: "Grüne" },
+        linke: { value: 4.4, partyShortcut: "Linke" },
+        fdp: { value: 2.1, partyShortcut: "FDP" },
+        bsw: { value: 1.9, partyShortcut: "BSW" }
+      }
+    },
+    "Saarland": {
+      electionName: "Landtagswahl 2022",
+      electionDate: "2022-03-27",
+      results: {
+        union: { value: 28.5, partyShortcut: "CDU" },
+        spd: { value: 43.5, partyShortcut: "SPD" },
+        afd: { value: 5.7, partyShortcut: "AfD" },
+        gruene: { value: 4.995, partyShortcut: "Grüne" },
+        linke: { value: 2.6, partyShortcut: "Linke" },
+        fdp: { value: 4.8, partyShortcut: "FDP" },
+        bsw: { value: 0, partyShortcut: "BSW", note: "Nicht angetreten." }
+      }
+    },
+    "Sachsen": {
+      electionName: "Landtagswahl 2024",
+      electionDate: "2024-09-01",
+      results: {
+        union: { value: 31.9, partyShortcut: "CDU" },
+        spd: { value: 7.3, partyShortcut: "SPD" },
+        afd: { value: 30.6, partyShortcut: "AfD" },
+        gruene: { value: 5.1, partyShortcut: "Grüne" },
+        linke: {
+          value: 4.5,
+          partyShortcut: "Linke",
+          thresholdException: true,
+          note: "Wegen Direktmandaten im Landtag vertreten."
+        },
+        fdp: { value: 0.9, partyShortcut: "FDP" },
+        bsw: { value: 11.8, partyShortcut: "BSW" }
+      }
+    },
+    "Sachsen-Anhalt": {
+      electionName: "Landtagswahl 2021",
+      electionDate: "2021-06-06",
+      results: {
+        union: { value: 37.1, partyShortcut: "CDU" },
+        spd: { value: 8.4, partyShortcut: "SPD" },
+        afd: { value: 20.8, partyShortcut: "AfD" },
+        gruene: { value: 5.9, partyShortcut: "Grüne" },
+        linke: { value: 11.0, partyShortcut: "Linke" },
+        fdp: { value: 6.4, partyShortcut: "FDP" },
+        bsw: { value: 0, partyShortcut: "BSW", note: "Nicht angetreten." }
+      }
+    },
+    "Schleswig-Holstein": {
+      electionName: "Landtagswahl 2022",
+      electionDate: "2022-05-08",
+      results: {
+        union: { value: 43.4, partyShortcut: "CDU" },
+        spd: { value: 16.0, partyShortcut: "SPD" },
+        afd: { value: 4.4, partyShortcut: "AfD" },
+        gruene: { value: 18.3, partyShortcut: "Grüne" },
+        linke: { value: 1.7, partyShortcut: "Linke" },
+        fdp: { value: 6.4, partyShortcut: "FDP" },
+        bsw: { value: 0, partyShortcut: "BSW", note: "Nicht angetreten." }
+      }
+    },
+    "Thüringen": {
+      electionName: "Landtagswahl 2024",
+      electionDate: "2024-09-01",
+      results: {
+        union: { value: 23.6, partyShortcut: "CDU" },
+        spd: { value: 6.1, partyShortcut: "SPD" },
+        afd: { value: 32.8, partyShortcut: "AfD" },
+        gruene: { value: 3.2, partyShortcut: "Grüne" },
+        linke: { value: 13.1, partyShortcut: "Linke" },
+        fdp: { value: 1.1, partyShortcut: "FDP" },
+        bsw: { value: 15.8, partyShortcut: "BSW" }
+      }
+    }
+  };
+
+  // ------------------------------------------------------------
+  // 2. Bundesländer
+  // Wichtig: Sachsen-Anhalt muss vor Sachsen erkannt werden.
+  // ------------------------------------------------------------
+  const STATE_ALIASES = {
+    "Baden-Württemberg": ["Baden-Württemberg"],
+    "Mecklenburg-Vorpommern": ["Mecklenburg-Vorpommern"],
+    "Nordrhein-Westfalen": ["Nordrhein-Westfalen", "NRW"],
+    "Rheinland-Pfalz": ["Rheinland-Pfalz"],
+    "Sachsen-Anhalt": ["Sachsen-Anhalt"],
+    "Schleswig-Holstein": ["Schleswig-Holstein"],
+    "Brandenburg": ["Brandenburg"],
+    "Niedersachsen": ["Niedersachsen"],
+    "Thüringen": ["Thüringen"],
+    "Saarland": ["Saarland"],
+    "Hamburg": ["Hamburg"],
+    "Sachsen": ["Sachsen"],
+    "Hessen": ["Hessen"],
+    "Bayern": ["Bayern"],
+    "Berlin": ["Berlin"],
+    "Bremen": ["Bremen"]
+  };
+
+  // ------------------------------------------------------------
+  // 3. Hilfsfunktionen
+  // ------------------------------------------------------------
+  function normalizeName(name) {
+    return String(name)
+      .toLowerCase()
+      .replace(/ß/g, "ss")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+  }
+
+  function getSelectedPartyConfig() {
+    return PARTY_CONFIGS.find(party => party.key === selectedPartyKey);
+  }
+
+  function getSelectedDataModeConfig() {
+    return DATA_MODE_CONFIGS.find(mode => mode.key === selectedDataMode);
+  }
+
+  function getInfoTitle(partyConfig) {
+    return `${partyConfig.label}: ${getSelectedDataModeConfig().title}`;
+  }
+
+  function getMissingValueText() {
+    return selectedDataMode === "election"
+      ? "Kein Wahlergebnis gefunden"
+      : "Kein DAWUM-Wert gefunden";
+  }
+
+  function getValueDetailsHtml(data) {
+    if (data.dataMode === "survey-election-fallback") {
+      return `
+        Keine neuere Umfrage seit der letzten Wahl gefunden.<br>
+        Wahl: ${data.electionName} (${formatDate(data.electionDate)})<br>
+        ${data.note ? `Hinweis: ${data.note}<br>` : ""}
+        Quelle: letzte Landeswahl
+      `;
+    }
+
+    if (selectedDataMode === "election") {
+      return `
+        Wahl: ${data.electionName} (${formatDate(data.electionDate)})<br>
+        ${data.note ? `Hinweis: ${data.note}<br>` : ""}
+        Quelle: letzte Landeswahl
+      `;
+    }
+
+    return `
+      Datum: ${data.date}<br>
+      Institut: ${data.institute}<br>
+      Auftraggeber: ${data.tasker}
+      ${data.surveyedPersons ? `<br>Befragte: ${data.surveyedPersons}` : ""}
+    `;
+  }
+
+  function getValueModeLabel(data) {
+    return data?.dataMode === "survey-election-fallback"
+      ? "letztes Wahlergebnis"
+      : getSelectedDataModeConfig().label;
+  }
+
+  function formatPercent(value) {
+    return Number(value).toLocaleString("de-DE", {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1
+    });
+  }
+
+  function formatDate(dateString) {
+    if (!dateString) {
+      return "unbekannt";
+    }
+
+    return new Date(`${dateString}T00:00:00`).toLocaleDateString("de-DE");
+  }
+
+  function isBelowFivePercent(value) {
+    return (
+      typeof value === "number" &&
+      !Number.isNaN(value) &&
+      value < FIVE_PERCENT_THRESHOLD
+    );
+  }
+
+  function usesBelowThresholdStyle(data) {
+    return data && isBelowFivePercent(data.value) && !data.thresholdException;
+  }
+
+  function getStateName(properties) {
+    return (
+      properties.name ||
+      properties.NAME_1 ||
+      properties.NAME ||
+      properties.GEN ||
+      properties.Name ||
+      properties.NAME_2 ||
+      ""
+    );
+  }
+
+  function getMaxValue(valuesByState) {
+    const values = Object.values(valuesByState)
+      .map(entry => entry.value)
+      .filter(value => typeof value === "number" && !Number.isNaN(value));
+
+    if (values.length === 0) {
+      return 1;
+    }
+
+    return Math.max(...values);
+  }
+
+  function getBundeslandFromParliament(parliament) {
+    const text = normalizeName(
+      `${parliament.Name || ""} ${parliament.Shortcut || ""} ${parliament.Election || ""}`
+    );
+
+    const sortedStates = Object.entries(STATE_ALIASES).sort((a, b) => {
+      const longestA = Math.max(...a[1].map(alias => normalizeName(alias).length));
+      const longestB = Math.max(...b[1].map(alias => normalizeName(alias).length));
+      return longestB - longestA;
+    });
+
+    for (const [stateName, aliases] of sortedStates) {
+      const found = aliases.some(alias => {
+        return text.includes(normalizeName(alias));
+      });
+
+      if (found) {
+        return stateName;
+      }
+    }
+
+    return null;
+  }
+
+  function isSurveyAfterLastElection(stateName, surveyDate) {
+    const electionDate = ELECTION_RESULTS_BY_STATE[stateName]?.electionDate;
+
+    if (!electionDate) {
+      return true;
+    }
+
+    return new Date(`${surveyDate}T00:00:00`) > new Date(`${electionDate}T00:00:00`);
+  }
+
+  // ------------------------------------------------------------
+  // 4. DAWUM-Daten laden
+  // ------------------------------------------------------------
+  async function loadDawumData() {
+    const response = await fetch("https://api.dawum.de/newest_surveys.json");
+
+    if (!response.ok) {
+      throw new Error("DAWUM-API konnte nicht geladen werden.");
+    }
+
+    return await response.json();
+  }
+
+  function findPartyIds(data, partyConfig) {
+    const normalizedAliases = partyConfig.aliases.map(normalizeName);
+
+    return Object.entries(data.Parties)
+      .filter(([id, party]) => {
+        const shortcut = normalizeName(party.Shortcut || "");
+        const name = normalizeName(party.Name || "");
+
+        return normalizedAliases.some(alias =>
+          shortcut === alias ||
+          name === alias ||
+          shortcut.includes(alias) ||
+          name.includes(alias)
+        );
+      })
+      .map(([id]) => id);
+  }
+
+  function extractPartyValuesByState(data, partyConfig) {
+    const partyIds = findPartyIds(data, partyConfig);
+
+    if (partyIds.length === 0) {
+      console.warn("Partei nicht in DAWUM gefunden:", partyConfig.label);
+      return {};
+    }
+
+    const latestByState = {};
+
+    for (const survey of Object.values(data.Surveys)) {
+      const parliament = data.Parliaments[survey.Parliament_ID];
+
+      if (!parliament) continue;
+      if (!survey.Results) continue;
+
+      const stateName = getBundeslandFromParliament(parliament);
+
+      // Bundestagswahl und Europawahl ignorieren.
+      // Wir wollen nur Bundesländer.
+      if (!stateName) continue;
+
+      let value = null;
+      let matchedPartyId = null;
+
+      for (const partyId of partyIds) {
+        if (survey.Results[partyId] !== undefined) {
+          value = Number(survey.Results[partyId]);
+          matchedPartyId = partyId;
+          break;
+        }
+      }
+
+      if (value === null || Number.isNaN(value)) continue;
+
+      const date = survey.Date;
+      if (!isSurveyAfterLastElection(stateName, date)) continue;
+
+      if (
+        !latestByState[stateName] ||
+        new Date(date) > new Date(latestByState[stateName].date)
+      ) {
+        latestByState[stateName] = {
+          value,
+          date,
+          partyLabel: partyConfig.label,
+          partyShortcut: data.Parties[matchedPartyId]?.Shortcut || partyConfig.label,
+          institute: data.Institutes[survey.Institute_ID]?.Name || "unbekannt",
+          tasker: data.Taskers[survey.Tasker_ID]?.Name || "unbekannt",
+          surveyedPersons: survey.Surveyed_Persons || null,
+          dataMode: "survey"
+        };
+      }
+    }
+
+    return latestByState;
+  }
+
+  function extractElectionValuesByState(partyConfig) {
+    return Object.fromEntries(
+      Object.entries(ELECTION_RESULTS_BY_STATE)
+        .map(([stateName, election]) => {
+          const result = election.results[partyConfig.key];
+
+          if (!result || typeof result.value !== "number") {
+            return null;
+          }
+
+          return [
+            stateName,
+            {
+              value: result.value,
+              partyLabel: partyConfig.label,
+              partyShortcut: result.partyShortcut || partyConfig.label,
+              electionName: election.electionName,
+              electionDate: election.electionDate,
+              note: result.note || null,
+              thresholdException: Boolean(result.thresholdException),
+              dataMode: "election"
+            }
+          ];
+        })
+        .filter(Boolean)
+    );
+  }
+
+  function addElectionFallbackValues(surveyValues, partyConfig) {
+    const valuesWithFallbacks = { ...surveyValues };
+    const electionValues = extractElectionValuesByState(partyConfig);
+
+    for (const [stateName, electionValue] of Object.entries(electionValues)) {
+      if (valuesWithFallbacks[stateName]) {
+        continue;
+      }
+
+      valuesWithFallbacks[stateName] = {
+        ...electionValue,
+        dataMode: "survey-election-fallback"
+      };
+    }
+
+    return valuesWithFallbacks;
+  }
+
+  function extractCurrentValuesByState(dawumData, partyConfig) {
+    if (selectedDataMode === "election") {
+      return extractElectionValuesByState(partyConfig);
+    }
+
+    return addElectionFallbackValues(
+      extractPartyValuesByState(dawumData, partyConfig),
+      partyConfig
+    );
+  }
+
+  // ------------------------------------------------------------
+  // 5. Leaflet-Karte
+  // ------------------------------------------------------------
+  async function initMap() {
+    const dawumData = await loadDawumData();
+
+    let currentValues = extractCurrentValuesByState(
+      dawumData,
+      getSelectedPartyConfig()
+    );
+
+    let currentMaxValue = getMaxValue(currentValues);
+
+    let valuesByNormalizedState = Object.fromEntries(
+      Object.entries(currentValues).map(([state, data]) => [
+        normalizeName(state),
+        data
+      ])
+    );
+
+    const map = L.map("map").setView([51.15, 10.45], 6);
+
+    const baseLayers = Object.fromEntries(
+      BASEMAP_CONFIGS.map(basemap => [
+        basemap.key,
+        createBasemapLayer(basemap)
+      ])
+    );
+
+    map.attributionControl.addAttribution(MAP_AND_DATA_ATTRIBUTION);
+    baseLayers[selectedBasemapKey].addTo(map);
+
+    function addBelowThresholdPattern() {
+      const svg = map.getPanes().overlayPane.querySelector("svg");
+
+      if (!svg || svg.querySelector("#below-threshold-pattern")) {
+        return;
+      }
+
+      const svgNamespace = "http://www.w3.org/2000/svg";
+      let defs = svg.querySelector("defs");
+
+      if (!defs) {
+        defs = document.createElementNS(svgNamespace, "defs");
+        svg.insertBefore(defs, svg.firstChild);
+      }
+
+      const pattern = document.createElementNS(svgNamespace, "pattern");
+      pattern.setAttribute("id", "below-threshold-pattern");
+      pattern.setAttribute("patternUnits", "userSpaceOnUse");
+      pattern.setAttribute("width", "15");
+      pattern.setAttribute("height", "15");
+
+      const background = document.createElementNS(svgNamespace, "rect");
+      background.setAttribute("width", "15");
+      background.setAttribute("height", "15");
+      background.setAttribute("fill", "#eeeeee");
+
+      const hatch = document.createElementNS(svgNamespace, "path");
+      hatch.setAttribute("d", "M-4,15 L15,-4 M4,19 L19,4");
+      hatch.setAttribute("stroke", "rgba(120, 120, 120, 0.42)");
+      hatch.setAttribute("stroke-width", "1");
+      hatch.setAttribute("stroke-linecap", "butt");
+
+      pattern.appendChild(background);
+      pattern.appendChild(hatch);
+      defs.appendChild(pattern);
+    }
+
+    function getPartyData(feature) {
+      const stateName = getStateName(feature.properties);
+      return valuesByNormalizedState[normalizeName(stateName)];
+    }
+
+    function getColor(value) {
+      if (value === null || value === undefined || Number.isNaN(value)) {
+        return "#cccccc";
+      }
+
+      const partyConfig = getSelectedPartyConfig();
+      const colors = partyConfig.colors.slice(0, REGULAR_COLOR_CLASS_COUNT);
+      const max = currentMaxValue || 1;
+      const colorRange = max - FIVE_PERCENT_THRESHOLD;
+
+      if (colorRange <= 0) {
+        return colors[0];
+      }
+
+      const ratio = Math.max(
+        0,
+        Math.min(1, (value - FIVE_PERCENT_THRESHOLD) / colorRange)
+      );
+      const index = Math.min(
+        colors.length - 1,
+        Math.max(0, Math.ceil(ratio * colors.length) - 1)
+      );
+
+      return colors[index];
+    }
+
+    function style(feature) {
+      const data = getPartyData(feature);
+      const value = data ? data.value : null;
+      const belowThreshold = usesBelowThresholdStyle(data);
+
+      return {
+        fillColor: belowThreshold ? "url(#below-threshold-pattern)" : getColor(value),
+        weight: 1.5,
+        opacity: 1,
+        color: "white",
+        dashArray: "2",
+        fillOpacity: belowThreshold ? 0.74 : 0.84
+      };
+    }
+
+    const info = L.control();
+
+    info.onAdd = function () {
+      this._div = L.DomUtil.create("div", "info");
+      this.update();
+      return this._div;
+    };
+
+    info.update = function (feature) {
+      const partyConfig = getSelectedPartyConfig();
+
+      if (!feature) {
+        this._div.innerHTML = `
+          <h4>${getInfoTitle(partyConfig)}</h4>
+          Fahre mit der Maus über ein Bundesland.
+        `;
+        return;
+      }
+
+      const stateName = getStateName(feature.properties);
+      const data = getPartyData(feature);
+
+      if (!data) {
+        this._div.innerHTML = `
+          <h4>${getInfoTitle(partyConfig)}</h4>
+          <b>${stateName}</b><br>
+          ${getMissingValueText()}.
+        `;
+        return;
+      }
+
+      this._div.innerHTML = `
+        <h4>${getInfoTitle(partyConfig)}</h4>
+        <b>${stateName}</b><br>
+        ${data.partyShortcut}: <b>${formatPercent(data.value)} %</b><br>
+        ${usesBelowThresholdStyle(data) ? `<b>Unter 5 %-H&uuml;rde</b><br>` : ""}
+        ${getValueDetailsHtml(data)}
+      `;
+    };
+
+    info.addTo(map);
+
+    let geojsonLayer;
+
+    function updateTooltip(layer) {
+      const stateName = getStateName(layer.feature.properties);
+      const data = getPartyData(layer.feature);
+      const partyConfig = getSelectedPartyConfig();
+      const modeLabel = getValueModeLabel(data);
+      const thresholdNote = usesBelowThresholdStyle(data)
+        ? " (unter 5 %-H&uuml;rde)"
+        : "";
+
+      const tooltipText = data
+        ? `${stateName}: ${formatPercent(data.value)} % ${partyConfig.label} (${modeLabel})${thresholdNote}`
+        : `${stateName}: ${getMissingValueText()} für ${partyConfig.label}`;
+
+      if (layer.getTooltip()) {
+        layer.setTooltipContent(tooltipText);
+      } else {
+        layer.bindTooltip(tooltipText, { sticky: true });
+      }
+    }
+
+    function highlightFeature(e) {
+      const layer = e.target;
+
+      layer.setStyle({
+        weight: 3,
+        color: "#333",
+        dashArray: "",
+        fillOpacity: 0.96
+      });
+
+      layer.bringToFront();
+      info.update(layer.feature);
+    }
+
+    function resetHighlight(e) {
+      geojsonLayer.resetStyle(e.target);
+      info.update();
+    }
+
+    function zoomToFeature(e) {
+      map.fitBounds(e.target.getBounds());
+    }
+
+    function onEachFeature(feature, layer) {
+      updateTooltip(layer);
+
+      layer.on({
+        mouseover: highlightFeature,
+        mouseout: resetHighlight,
+        click: zoomToFeature
+      });
+    }
+
+    const geojsonUrl =
+      "data/bundeslaender.geo.json";
+
+    const geojsonResponse = await fetch(geojsonUrl);
+
+    if (!geojsonResponse.ok) {
+      throw new Error(`GeoJSON-Datei konnte nicht geladen werden: ${geojsonUrl}`);
+    }
+
+    const geojsonData = await geojsonResponse.json();
+
+    geojsonLayer = L.geoJson(geojsonData, {
+      style,
+      onEachFeature
+    }).addTo(map);
+
+    addBelowThresholdPattern();
+    geojsonLayer.setStyle(style);
+
+    map.fitBounds(geojsonLayer.getBounds());
+
+    // ------------------------------------------------------------
+    // 6. Menüs links anordnen
+    // Zoom bleibt oben links.
+    // Partei-/Datenmenü steht darunter.
+    // Basiskarte steht unten links.
+    // ------------------------------------------------------------
+    const basemapControlLayers = Object.fromEntries(
+      BASEMAP_CONFIGS.map(basemap => [
+        basemap.label,
+        baseLayers[basemap.key]
+      ])
+    );
+
+    L.control.layers(basemapControlLayers, {}, {
+      collapsed: false,
+      position: "bottomleft"
+    }).addTo(map);
+
+    const partyMenu = L.control({ position: "topleft" });
+
+    partyMenu.onAdd = function () {
+      const div = L.DomUtil.create("div", "party-menu leaflet-control");
+
+      div.innerHTML = `
+        <label for="partySelect">Partei auswählen</label>
+        <select id="partySelect">
+          ${PARTY_CONFIGS.map(party => `
+            <option value="${party.key}" ${party.key === selectedPartyKey ? "selected" : ""}>
+              ${party.label}
+            </option>
+          `).join("")}
+        </select>
+        <label for="dataModeSelect">Daten auswählen</label>
+        <select id="dataModeSelect">
+          ${DATA_MODE_CONFIGS.map(mode => `
+            <option value="${mode.key}" ${mode.key === selectedDataMode ? "selected" : ""}>
+              ${mode.label}
+            </option>
+          `).join("")}
+        </select>
+        <small id="dataModeSource">${getSelectedDataModeConfig().sourceText}</small>
+      `;
+
+      L.DomEvent.disableClickPropagation(div);
+      L.DomEvent.disableScrollPropagation(div);
+
+      return div;
+    };
+
+    partyMenu.addTo(map);
+
+
+    map.on("baselayerchange", event => {
+      const selectedBasemap = BASEMAP_CONFIGS.find(basemap =>
+        baseLayers[basemap.key] === event.layer
+      );
+
+      if (selectedBasemap) {
+        selectedBasemapKey = selectedBasemap.key;
+        console.log("Ausgewählte Basiskarte:", selectedBasemap.label);
+      }
+    });
+
+    function refreshCurrentData() {
+      currentValues = extractCurrentValuesByState(
+        dawumData,
+        getSelectedPartyConfig()
+      );
+
+      currentMaxValue = getMaxValue(currentValues);
+
+      valuesByNormalizedState = Object.fromEntries(
+        Object.entries(currentValues).map(([state, data]) => [
+          normalizeName(state),
+          data
+        ])
+      );
+
+      geojsonLayer.setStyle(style);
+
+      geojsonLayer.eachLayer(layer => {
+        updateTooltip(layer);
+      });
+
+      info.update();
+      updateLegend();
+
+      const dataModeSource = document.getElementById("dataModeSource");
+      if (dataModeSource) {
+        dataModeSource.textContent = getSelectedDataModeConfig().sourceText;
+      }
+
+      console.log("Ausgewählte Partei:", getSelectedPartyConfig().label);
+      console.log("Ausgewählter Datenmodus:", getSelectedDataModeConfig().label);
+      console.log("Höchster Wert:", currentMaxValue);
+      console.log("Geladene Werte:", currentValues);
+    }
+
+    document.getElementById("partySelect").addEventListener("change", event => {
+      selectedPartyKey = event.target.value;
+      refreshCurrentData();
+    });
+
+    document.getElementById("dataModeSelect").addEventListener("change", event => {
+      selectedDataMode = event.target.value;
+      refreshCurrentData();
+    });
+
+    // ------------------------------------------------------------
+    // 7. Dynamische Legende
+    // ------------------------------------------------------------
+    const legend = L.control({ position: "bottomright" });
+    let legendDiv;
+
+    legend.onAdd = function () {
+      legendDiv = L.DomUtil.create("div", "info legend");
+      updateLegend();
+      return legendDiv;
+    };
+
+    function updateLegend() {
+      if (!legendDiv) return;
+
+      const partyConfig = getSelectedPartyConfig();
+      const colors = partyConfig.colors.slice(0, REGULAR_COLOR_CLASS_COUNT);
+      const valuesAboveThreshold = Object.values(currentValues)
+        .map(entry => entry.value)
+        .filter(value =>
+          typeof value === "number" &&
+          !Number.isNaN(value) &&
+          value >= FIVE_PERCENT_THRESHOLD
+        );
+      const max = valuesAboveThreshold.length > 0
+        ? Math.max(...valuesAboveThreshold)
+        : FIVE_PERCENT_THRESHOLD;
+      const colorRange = max - FIVE_PERCENT_THRESHOLD;
+      const step = colorRange / colors.length;
+
+      legendDiv.innerHTML = `
+        <strong>${partyConfig.label} in %</strong><br>
+        <small>${getSelectedDataModeConfig().label}</small><br>
+        <small>${REGULAR_COLOR_CLASS_COUNT} Farbklassen ab ${formatPercent(FIVE_PERCENT_THRESHOLD)} % bis max. ${formatPercent(max)} %</small><br>
+        <i class="below-threshold-swatch"></i> unter 5 %-H&uuml;rde<br>
+      `;
+
+      if (valuesAboveThreshold.length === 0) {
+        legendDiv.innerHTML +=
+          `<small>Keine Werte ab ${formatPercent(FIVE_PERCENT_THRESHOLD)} % gefunden.</small><br>`;
+        return;
+      }
+
+      if (colorRange <= 0) {
+        legendDiv.innerHTML +=
+          `<i style="background:${colors[0]}"></i> ${formatPercent(FIVE_PERCENT_THRESHOLD)} %<br>`;
+        return;
+      }
+
+      for (let i = 0; i < colors.length; i++) {
+        const from = FIVE_PERCENT_THRESHOLD + (i * step);
+        const to = i === colors.length - 1
+          ? max
+          : FIVE_PERCENT_THRESHOLD + ((i + 1) * step);
+
+        const lowerLabel = i === 0
+          ? formatPercent(from)
+          : `&gt;${formatPercent(from)}`;
+        const label = i === colors.length - 1
+          ? `${lowerLabel}&ndash;${formatPercent(max)}`
+          : `${lowerLabel}&ndash;${formatPercent(to)}`;
+
+        legendDiv.innerHTML +=
+          `<i style="background:${colors[i]}"></i> ${label}<br>`;
+      }
+    }
+
+    legend.addTo(map);
+
+    document.getElementById("loading").style.display = "none";
+
+    console.log("DAWUM-Daten geladen:", dawumData);
+    console.log("Startpartei:", getSelectedPartyConfig().label);
+    console.log("Start-Datenmodus:", getSelectedDataModeConfig().label);
+    console.log("Startwerte:", currentValues);
+    console.log("Start-Höchstwert:", currentMaxValue);
+  }
+
+  // ------------------------------------------------------------
+  // 8. Karte starten
+  // ------------------------------------------------------------
+  function showMapError(error) {
+    console.error(error);
+
+    const loading = document.getElementById("loading");
+    if (loading) {
+      loading.style.display = "block";
+      loading.innerHTML =
+        "Fehler beim Laden der Karte. &Ouml;ffne die Entwicklerkonsole f&uuml;r Details.";
+    }
+  }
+
+  async function startMapAfterConsent() {
+    if (mapStarted) {
+      return;
+    }
+
+    mapStarted = true;
+
+    const mapElement = document.getElementById("map");
+    const loading = document.getElementById("loading");
+
+    if (mapElement) {
+      mapElement.classList.remove("map-blocked");
+    }
+
+    if (loading) {
+      loading.style.display = "block";
+      loading.textContent = "Lade externe Kartenbibliothek, Wahlwerte und Bundesländerkarte...";
+    }
+
+    try {
+      await loadExternalMapResources();
+      await initMap();
+    } catch (error) {
+      mapStarted = false;
+      externalMapResourcesPromise = undefined;
+      showMapError(error);
+    }
+  }
+
+  function setupMapConsentDialog() {
+    const dialog = document.getElementById("mapConsentDialog");
+    const form = dialog ? dialog.querySelector("form") : null;
+
+    if (getCookie(MAP_CONSENT_COOKIE) === "true") {
+      startMapAfterConsent();
+      return;
+    }
+
+    if (dialog) {
+      dialog.addEventListener("cancel", event => event.preventDefault());
+
+      if (typeof dialog.showModal === "function") {
+        dialog.showModal();
+      } else {
+        dialog.setAttribute("open", "open");
+      }
+    }
+
+    if (form) {
+      form.addEventListener("submit", event => {
+        event.preventDefault();
+        setCookie(MAP_CONSENT_COOKIE, "true", MAP_CONSENT_DAYS);
+
+        if (dialog && typeof dialog.close === "function") {
+          dialog.close();
+        } else if (dialog) {
+          dialog.removeAttribute("open");
+        }
+
+        startMapAfterConsent();
+      });
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", setupMapConsentDialog);
+  } else {
+    setupMapConsentDialog();
+  }
+</script>
+
+</body>
+</html>
